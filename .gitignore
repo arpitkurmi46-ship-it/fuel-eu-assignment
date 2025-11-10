@@ -1,0 +1,12 @@
+# Node.js / Common
+node_modules/
+npm-debug.log
+.env
+.env*.local
+dist/
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db

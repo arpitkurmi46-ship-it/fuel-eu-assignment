@@ -1,0 +1,89 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------
+// 1. Routes Table
+// Stores the basic route data from the KPI dataset
+// ----------------------------------------------------
+model Route {
+  id              String  @id @default(cuid())
+  routeId         String  @unique // R001, R002, etc.
+  vesselType      String
+  fuelType        String
+  year            Int
+  ghgIntensity    Float // gCO₂e/MJ
+  fuelConsumption Float // in tonnes (t)
+  distance        Float // in km
+  totalEmissions  Float // in tonnes (t)
+  isBaseline      Boolean @default(false)
+}
+
+// ----------------------------------------------------
+// 2. Ship Compliance Table
+// Stores the computed Compliance Balance (CB) for
+// a ship (or all ships) for a given year.
+// ----------------------------------------------------
+model ShipCompliance {
+  id        String @id @default(cuid())
+  // In a real app, shipId would be a foreign key
+  // to a 'Ship' table. Here we'll use a string.
+  shipId    String
+  year      Int
+  cbGco2eq  Float // The computed CB in gCO₂e
+  createdAt DateTime @default(now())
+
+  @@unique([shipId, year]) // A ship has one CB record per year
+}
+
+// ----------------------------------------------------
+// 3. Bank Entries Table
+// Implements Article 20: Banking
+// Stores a record of banked *surplus* (positive CB)
+// ----------------------------------------------------
+model BankEntry {
+  id           String @id @default(cuid())
+  shipId       String
+  year         Int // The year the surplus was *earned*
+  amountGco2eq Float // The amount of surplus banked
+  isApplied    Boolean @default(false) // Has this been used?
+  createdAt    DateTime @default(now())
+}
+
+// ----------------------------------------------------
+// 4. Pools Table
+// Implements Article 21: Pooling
+// This is the parent registry for a pool
+// ----------------------------------------------------
+model Pool {
+  id        String   @id @default(cuid())
+  year      Int
+  createdAt DateTime @default(now())
+
+  // A pool has many members
+  members PoolMember[]
+}
+
+// ----------------------------------------------------
+// 5. Pool Members Table
+// This is the junction table showing which ships
+// are in which pool, and their allocation.
+// ----------------------------------------------------
+model PoolMember {
+  id        String @id @default(cuid())
+  poolId    String
+  pool      Pool     @relation(fields: [poolId], references: [id])
+  shipId    String
+  cbBefore  Float // The ship's CB *before* pooling
+  cbAfter   Float // The ship's CB *after* allocation
+  
+  @@unique([poolId, shipId]) // A ship can only be in one pool per year
+}
